@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Ticket System - Single File</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --success: #16a34a;
+      --warning: #f59e0b;
+      --danger: #b91c1c;
+    }
+    body.dark {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #93c5fd;
+      --primary-light: #1e3a8a;
+      --success: #4ade80;
+      --warning: #facc15;
+      --danger: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin:0; min-height:100%; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    body { overflow-x:hidden; }
+    .app { display:flex; min-height:100vh; }
+    .sidebar { width:280px; background: var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; transition:left .2s ease; }
+    .sidebar.hidden { left:-320px; position:fixed; }
+    .brand { padding:24px 24px 12px; font-size:1.35rem; font-weight:800; letter-spacing:-.02em; }
+    .nav { padding:0 0 24px; }
+    .nav-link { display:flex; align-items:center; padding:14px 24px; color: var(--muted); text-decoration:none; transition: background .2s ease, color .2s ease; border-left:4px solid transparent; }
+    .nav-link.active, .nav-link:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+    .nav-link span { margin-left:12px; }
+    .content { flex:1; display:flex; flex-direction:column; background: var(--bg); }
+    .topbar { position:sticky; top:0; z-index:10; background: var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 24px; }
+    .search-group { position:relative; flex:1; max-width:520px; }
+    .search-icon { position:absolute; left:16px; top:50%; transform:translateY(-50%); width:18px; height:18px; fill: var(--muted); }
+    .search-input { width:100%; padding:12px 16px 12px 46px; border-radius:9999px; border:1px solid var(--border); background: var(--surface-2); color: var(--text); }
+    .topbar-actions { display:flex; gap:12px; align-items:center; }
+    button { font:inherit; }
+    .toggle-theme, .nav-toggle { border:none; background: var(--surface-2); color: var(--text); padding:10px 14px; border-radius:9999px; cursor:pointer; }
+    .main { flex:1; padding:24px; max-width:1400px; width:100%; margin:0 auto; }
+    .page-header { display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:center; margin-bottom:24px; }
+    h1, h2, h3, h4 { margin:0; }
+    .section { margin-bottom:24px; }
+    .card { background: var(--surface); border:1px solid var(--border); border-radius:24px; padding:24px; box-shadow:0 18px 28px rgba(15,23,42,.06); }
+    body.dark .card { box-shadow:none; }
+    .grid { display:grid; gap:18px; }
+    .grid-4 { grid-template-columns:1fr; }
+    @media(min-width:768px){ .grid-4 { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+    @media(min-width:1024px){ .grid-4 { grid-template-columns:repeat(4, minmax(0,1fr)); } }
+    .stat-card { background: var(--surface-2); padding:20px; border-radius:20px; }
+    .stat-label { margin-bottom:8px; color: var(--muted); font-size:.95rem; }
+    .stat-value { font-size:2.35rem; font-weight:800; margin:0; }
+    .stat-value.green { color:#16a34a; }
+    .stat-value.yellow { color:#f59e0b; }
+    .stat-value.purple { color:#8b5cf6; }
+    .chart-block { min-height:280px; border-radius:20px; background: var(--surface-2); padding:20px; }
+    .line-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; gap:14px; }
+    .line-label { color: var(--muted); font-size:.95rem; flex:1; }
+    .line-bar { height:12px; background: var(--border); border-radius:9999px; flex:3; overflow:hidden; }
+    .line-fill { height:100%; background: var(--primary); border-radius:9999px; }
+    .table-wrapper { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:16px 14px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; font-size:.95rem; }
+    th { color: var(--muted); letter-spacing:.04em; text-transform:uppercase; font-weight:700; }
+    td { color: var(--text); }
+    .badge { display:inline-flex; align-items:center; justify-content:center; padding:.45rem .8rem; border-radius:9999px; font-size:.8rem; font-weight:700; color:#111827; }
+    .badge.green { background:#dcfce7; color:#166534; }
+    .badge.yellow { background:#fef3c7; color:#92400e; }
+    .badge.red { background:#fee2e2; color:#991b1c; }
+    .badge.blue { background:#dbeafe; color:#1d4ed8; }
+    .form-card { max-width:760px; margin:0 auto; }
+    .form-group { margin-bottom:18px; }
+    .form-group label { display:block; margin-bottom:8px; color: var(--muted); font-weight:700; }
+    .form-control, .form-select, .form-textarea { width:100%; border:1px solid var(--border); border-radius:16px; padding:14px 16px; background: var(--surface-2); color: var(--text); }
+    .form-textarea { min-height:160px; resize:vertical; }
+    .button-primary { background: var(--primary); color:#fff; padding:13px 18px; border-radius:16px; border:none; cursor:pointer; font-weight:700; }
+    .button-primary:hover { opacity:.95; }
+    .alert { display:flex; gap:14px; align-items:flex-start; border-radius:18px; padding:18px; background:#fee2e2; color:#991b1c; margin-bottom:18px; }
+    body.dark .alert { background:#7f1d1d; color:#fee2e2; }
+    .bar-group { display:grid; gap:12px; }
+    .bar-row-mini { display:flex; align-items:center; gap:12px; }
+    .bar-title { width:80px; color: var(--muted); white-space:nowrap; }
+    .bar-track { flex:1; background: var(--border); border-radius:9999px; overflow:hidden; height:12px; }
+    .bar-track .bar-fill-mini { height:100%; background: var(--primary); }
+    .pie-list { display:grid; gap:14px; grid-template-columns:1fr; }
+    @media(min-width:768px){ .pie-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .pie-item { background: var(--surface-2); border-radius:20px; padding:18px; display:flex; align-items:center; gap:12px; }
+    .pie-dot { width:14px; height:14px; border-radius:9999px; display:inline-block; }
+    .agent-grid { display:grid; gap:18px; }
+    @media(min-width:768px){ .agent-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(min-width:1024px){ .agent-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    .agent-card { background: var(--surface); border-radius:20px; padding:22px; }
+    .agent-top { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; }
+    .agent-name { font-weight:800; }
+    .tag { padding:8px 12px; border-radius:9999px; font-size:.8rem; background:#dbeafe; color:#1d4ed8; }
+    .tag.dark { background:#0f172a; color:#93c5fd; }
+    .mobile-menu { display:none; }
+    @media(max-width:920px){ .sidebar { position:fixed; top:0; left:-320px; height:100vh; z-index:20; box-shadow:8px 0 30px rgba(15,23,42,.12); }
+      .sidebar.open { left:0; }
+      .content { margin-left:0; }
+      .mobile-menu { display:flex; gap:10px; }
+      .topbar { position:sticky; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">AI Ticket System</div>
+      <nav class="nav" id="navLinks"></nav>
+    </aside>
+    <div class="content">
+      <header class="topbar">
+        <div class="mobile-menu">
+          <button class="nav-toggle" id="navToggle">Menu</button>
+        </div>
+        <div class="search-group">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 014 4 4 4 0 01-4 4 4 4 0 110-8zm8 12-4.35-4.35A6 6 0 118 14a5.98 5.98 0 004.65-1.9L16 16z" clip-rule="evenodd"/></svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="Search tickets..." />
+        </div>
+        <div class="topbar-actions">
+          <button class="toggle-theme" id="themeToggle">Toggle Theme</button>
+        </div>
+      </header>
+      <main class="main" id="mainContent"></main>
+    </div>
+  </div>
+  <script>
+    const state = {
+      route: window.location.hash || '#/',
+      search: '',
+      filterStatus: '',
+      form: { title:'', description:'', category:'', priority:'' },
+      darkMode: false,
+      tickets: [
+        { id: 1, title:'Login failure', description:'User cannot sign in after password reset.', category:'Technical', priority:'High', urgencyScore: 76, predictedTime: 4, status:'Open', assignedAgent:'Alice' },
+        { id: 2, title:'Billing discrepancy', description:'Invoice total does not match order summary.', category:'Billing', priority:'Medium', urgencyScore: 48, predictedTime: 12, status:'In Progress', assignedAgent:'Bob' },
+        { id: 3, title:'Account upgrade', description:'Customer wants to switch to premium plan.', category:'Account', priority:'Low', urgencyScore: 22, predictedTime: 8, status:'Resolved', assignedAgent:'Charlie' },
+      ],
+      agents: [
+        { id: 1, name:'Alice', available:true, skills:['Technical','Security'], ticketsHandled:87 },
+        { id: 2, name:'Bob', available:false, skills:['Billing','Payment'], ticketsHandled:63 },
+        { id: 3, name:'Charlie', available:true, skills:['Account','Onboarding'], ticketsHandled:101 },
+      ],
+      analytics: {
+        trends:[
+          { day:'Mon', tickets:12 },
+          { day:'Tue', tickets:19 },
+          { day:'Wed', tickets:15 },
+          { day:'Thu', tickets:25 },
+          { day:'Fri', tickets:22 },
+          { day:'Sat', tickets:8 },
+          { day:'Sun', tickets:5 },
+        ],
+        categories:[
+          { name:'Technical', value:40, color:'#8b5cf6' },
+          { name:'Billing', value:30, color:'#22c55e' },
+          { name:'Account', value:20, color:'#f59e0b' },
+          { name:'General', value:10, color:'#f97316' },
+        ],
+        agents:[
+          { name:'Alice', resolved:45 },
+          { name:'Bob', resolved:38 },
+          { name:'Charlie', resolved:52 },
+        ],
+      },
+    };
+
+    const routes = [
+      { path:'#/', label:'Dashboard' },
+      { path:'#/submit', label:'Submit Ticket' },
+      { path:'#/tickets', label:'Tickets' },
+      { path:'#/agents', label:'Agents' },
+      { path:'#/analytics', label:'Analytics' },
+    ];
+
+    const navLinksEl = document.getElementById('navLinks');
+    const mainEl = document.getElementById('mainContent');
+    const searchInput = document.getElementById('searchInput');
+    const themeToggle = document.getElementById('themeToggle');
+    const navToggle = document.getElementById('navToggle');
+    const sidebar = document.getElementById('sidebar');
+
+    function formatNumber(value) { return value.toString(); }
+    function clamp(value, max=100) { return Math.min(Math.max(value, 0), max); }
+
+    function computeStats() {
+      const total = state.tickets.length;
+      const pending = state.tickets.filter(t => t.status !== 'Resolved').length;
+      const resolved = state.tickets.filter(t => t.status === 'Resolved').length;
+      const avgTime = total ? Math.round(state.tickets.reduce((sum,t)=> sum + t.predictedTime, 0) / total) : 0;
+      return { total, pending, resolved, avgTime };
+    }
+
+    function routeName() {
+      const route = routes.find(r=>r.path===state.route);
+      return route ? route.label : 'Dashboard';
+    }
+
+    function renderNav() {
+      navLinksEl.innerHTML = routes.map(route => {
+        const active = route.path === state.route ? 'active' : '';
+        return `<a href="${route.path}" class="nav-link ${active}"><span>${route.label}</span></a>`;
+      }).join('');
+    }
+
+    function getFilteredTickets() {
+      const normalizedSearch = state.search.trim().toLowerCase();
+      return state.tickets.filter(ticket => {
+        const matchesSearch = !normalizedSearch || ticket.title.toLowerCase().includes(normalizedSearch) || ticket.description.toLowerCase().includes(normalizedSearch);
+        const matchesStatus = !state.filterStatus || ticket.status === state.filterStatus;
+        return matchesSearch && matchesStatus;
+      });
+    }
+
+    function renderDashboard() {
+      const stats = computeStats();
+      const activity = state.analytics.trends;
+      const spike = activity.reduce((sum, item) => sum + item.tickets, 0) > 50;
+      return `
+        <section class="section page-header"><div><h1 class="card-title">Dashboard</h1><p style="color:var(--muted);">Live summary of ticket volume and team health.</p></div></section>
+        <section class="section grid grid-4">
+          <div class="stat-card"><div class="stat-label">Total Tickets</div><p class="stat-value">${formatNumber(stats.total)}</p></div>
+          <div class="stat-card"><div class="stat-label">Pending</div><p class="stat-value yellow">${formatNumber(stats.pending)}</p></div>
+          <div class="stat-card"><div class="stat-label">Resolved</div><p class="stat-value green">${formatNumber(stats.resolved)}</p></div>
+          <div class="stat-card"><div class="stat-label">Avg Resolution Time</div><p class="stat-value purple">${formatNumber(stats.avgTime)}h</p></div>
+        </section>
+        ${spike ? `<section class="section alert"><strong>Ticket Spike Detected!</strong><span>Volume is above normal. Consider assigning more agents.</span></section>` : ''}
+        <section class="section card chart-block">
+          <h2 class="card-title" style="font-size:1.25rem; margin-bottom:18px;">Live Ticket Activity</h2>
+          <div class="bar-group">
+            ${activity.map(item => {
+              const width = clamp((item.tickets / 30) * 100);
+              return `<div class="bar-row-mini"><span class="bar-title">${item.day}</span><div class="bar-track"><div class="bar-fill-mini" style="width:${width}%;"></div></div><span style="color:var(--muted);">${item.tickets}</span></div>`;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderSubmit() {
+      return `
+        <section class="section page-header"><div><h1 class="card-title">Submit a Ticket</h1><p style="color:var(--muted);">Create a new support ticket for your team.</p></div></section>
+        <section class="section form-card card">
+          <div class="form-group"><label>Issue Title</label><input type="text" class="form-control" id="fieldTitle" value="${escapeHtml(state.form.title)}" /></div>
+          <div class="form-group"><label>Description</label><textarea class="form-textarea" id="fieldDescription">${escapeHtml(state.form.description)}</textarea></div>
+          <div class="form-group"><label>Category</label><select class="form-select" id="fieldCategory"><option value="">Select Category</option><option value="Technical" ${state.form.category==='Technical'?'selected':''}>Technical</option><option value="Billing" ${state.form.category==='Billing'?'selected':''}>Billing</option><option value="Account" ${state.form.category==='Account'?'selected':''}>Account</option><option value="General" ${state.form.category==='General'?'selected':''}>General</option></select></div>
+          <div class="form-group"><label>Priority</label><select class="form-select" id="fieldPriority"><option value="">Select Priority</option><option value="Low" ${state.form.priority==='Low'?'selected':''}>Low</option><option value="Medium" ${state.form.priority==='Medium'?'selected':''}>Medium</option><option value="High" ${state.form.priority==='High'?'selected':''}>High</option><option value="Urgent" ${state.form.priority==='Urgent'?'selected':''}>Urgent</option></select></div>
+          <button class="button-primary" id="submitTicket">Submit Ticket</button>
+        </section>
+      `;
+    }
+
+    function renderTickets() {
+      const tickets = getFilteredTickets();
+      return `
+        <section class="section page-header"><div><h1 class="card-title">Ticket Management</h1><p style="color:var(--muted);">Search, filter, and assign tickets from a single view.</p></div></section>
+        <section class="section card" style="padding:18px 22px;">
+          <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <input id="ticketSearch" type="text" class="form-control" placeholder="Search tickets..." value="${escapeHtml(state.search)}" style="flex:1; min-width:180px;" />
+            <select id="ticketFilter" class="form-select" style="width:220px;"><option value="">All Status</option><option value="Open" ${state.filterStatus==='Open'?'selected':''}>Open</option><option value="In Progress" ${state.filterStatus==='In Progress'?'selected':''}>In Progress</option><option value="Resolved" ${state.filterStatus==='Resolved'?'selected':''}>Resolved</option></select>
+          </div>
+          <div class="table-wrapper">
+            <table class="table">
+              <thead><tr><th>ID</th><th>Issue</th><th>Category</th><th>Priority</th><th>Urgency</th><th>Predicted</th><th>Agent</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                ${tickets.map(ticket => `
+                  <tr>
+                    <td>${ticket.id}</td>
+                    <td>${escapeHtml(ticket.title)}</td>
+                    <td>${escapeHtml(ticket.category)}</td>
+                    <td>${escapeHtml(ticket.priority)}</td>
+                    <td><span class="badge ${ticket.urgencyScore>70?'red':ticket.urgencyScore>40?'yellow':'green'}">${ticket.urgencyScore}</span></td>
+                    <td>${ticket.predictedTime}h</td>
+                    <td>${escapeHtml(ticket.assignedAgent || 'Unassigned')}</td>
+                    <td>${escapeHtml(ticket.status)}</td>
+                    <td><button class="button-primary" data-ticket-id="${ticket.id}">Assign</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderAgents() {
+      return `
+        <section class="section page-header"><div><h1 class="card-title">Agent Panel</h1><p style="color:var(--muted);">View availability, skills, and ticket loads for your support team.</p></div></section>
+        <section class="section agent-grid">
+          ${state.agents.map(agent => `
+            <article class="agent-card">
+              <div class="agent-top">
+                <div><div class="agent-name">${escapeHtml(agent.name)}</div></div>
+                <span class="badge ${agent.available ? 'green' : 'red'}">${agent.available ? 'Available' : 'Busy'}</span>
+              </div>
+              <div style="margin-bottom:16px;"><strong style="color:var(--muted);">Skills</strong><div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">${agent.skills.map(skill => `<span class="tag">${escapeHtml(skill)}</span>`).join('')}</div></div>
+              <div style="color:var(--muted);">Tickets Handled: <strong>${agent.ticketsHandled}</strong></div>
+            </article>
+          `).join('')}
+        </section>
+      `;
+    }
+
+    function renderAnalytics() {
+      const totals = state.analytics.trends.reduce((sum,item)=>sum+item.tickets,0);
+      return `
+        <section class="section page-header"><div><h1 class="card-title">Analytics</h1><p style="color:var(--muted);">Overview of ticket trends, categories, and agent performance.</p></div></section>
+        <section class="section ${totals>50?'alert':''}" style="border-radius:20px;"><div><strong>Status:</strong> Total weekly tickets: ${totals}.</div></section>
+        <section class="section grid" style="grid-template-columns:1fr; gap:18px;">
+          <div class="card chart-block"><h2 class="card-title" style="font-size:1.2rem; margin-bottom:18px;">Ticket Trends</h2>${state.analytics.trends.map(item => {
+            const width = clamp((item.tickets / 30) * 100);
+            return `<div class="bar-row-mini"><span class="bar-title">${item.day}</span><div class="bar-track"><div class="bar-fill-mini" style="width:${width}%; background:#4f46e5;"></div></div><span style="color:var(--muted);">${item.tickets}</span></div>`;
+          }).join('')}</div>
+          <div class="card chart-block"><h2 class="card-title" style="font-size:1.2rem; margin-bottom:18px;">Category Distribution</h2><div class="pie-list">${state.analytics.categories.map(category => `
+            <div class="pie-item"><span class="pie-dot" style="background:${category.color};"></span><div><div style="font-weight:700;">${escapeHtml(category.name)}</div><div style="color:var(--muted);">${category.value}% of tickets</div></div></div>
+          `).join('')}</div></div>
+          <div class="card chart-block"><h2 class="card-title" style="font-size:1.2rem; margin-bottom:18px;">Agent Performance</h2>${state.analytics.agents.map(agent => {
+            const width = clamp((agent.resolved / 60) * 100);
+            return `<div class="bar-row-mini"><span class="bar-title">${escapeHtml(agent.name)}</span><div class="bar-track"><div class="bar-fill-mini" style="width:${width}%; background:#16a34a;"></div></div><span style="color:var(--muted);">${agent.resolved}</span></div>`;
+          }).join('')}</div>
+        </section>
+      `;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function render() {
+      renderNav();
+      const route = routes.some(r=>r.path===state.route) ? state.route : '#/';
+      state.route = route;
+      const pageFunctions = {
+        '#/': renderDashboard,
+        '#/submit': renderSubmit,
+        '#/tickets': renderTickets,
+        '#/agents': renderAgents,
+        '#/analytics': renderAnalytics,
+      };
+      mainEl.innerHTML = pageFunctions[route]();
+      bindPageEvents();
+      highlightActiveLink();
+    }
+
+    function highlightActiveLink() {
+      document.querySelectorAll('.nav-link').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('href') === state.route);
+      });
+    }
+
+    function bindPageEvents() {
+      document.querySelectorAll('[data-ticket-id]').forEach(button => {
+        button.addEventListener('click', () => {
+          const ticketId = Number(button.dataset.ticketId);
+          assignTicket(ticketId, 1);
+        });
+      });
+      const ticketSearch = document.getElementById('ticketSearch');
+      if (ticketSearch) {
+        ticketSearch.addEventListener('input', (event) => {
+          state.search = event.target.value;
+          render();
+        });
+      }
+      const ticketFilter = document.getElementById('ticketFilter');
+      if (ticketFilter) {
+        ticketFilter.addEventListener('change', (event) => {
+          state.filterStatus = event.target.value;
+          render();
+        });
+      }
+      const fieldTitle = document.getElementById('fieldTitle');
+      if (fieldTitle) fieldTitle.addEventListener('input', event => state.form.title = event.target.value);
+      const fieldDescription = document.getElementById('fieldDescription');
+      if (fieldDescription) fieldDescription.addEventListener('input', event => state.form.description = event.target.value);
+      const fieldCategory = document.getElementById('fieldCategory');
+      if (fieldCategory) fieldCategory.addEventListener('change', event => state.form.category = event.target.value);
+      const fieldPriority = document.getElementById('fieldPriority');
+      if (fieldPriority) fieldPriority.addEventListener('change', event => state.form.priority = event.target.value);
+      const submitTicket = document.getElementById('submitTicket');
+      if (submitTicket) submitTicket.addEventListener('click', handleSubmitTicket);
+    }
+
+    function handleSubmitTicket() {
+      const { title, description, category, priority } = state.form;
+      if (!title || !description) {
+        alert('Please enter a title and description.');
+        return;
+      }
+      const id = state.tickets.length ? Math.max(...state.tickets.map(t=>t.id)) + 1 : 1;
+      state.tickets.push({
+        id,
+        title,
+        description,
+        category: category || 'General',
+        priority: priority || 'Low',
+        urgencyScore: priority === 'Urgent' ? 88 : priority === 'High' ? 72 : priority === 'Medium' ? 52 : 28,
+        predictedTime: priority === 'Urgent' ? 2 : priority === 'High' ? 4 : priority === 'Medium' ? 8 : 12,
+        status:'Open',
+        assignedAgent:'Unassigned',
+      });
+      state.form = { title:'', description:'', category:'', priority:'' };
+      alert('Ticket submitted successfully!');
+      render();
+      window.location.hash = '#/tickets';
+    }
+
+    function assignTicket(ticketId, agentId) {
+      const ticket = state.tickets.find(t => t.id === ticketId);
+      const agent = state.agents.find(a => a.id === agentId);
+      if (ticket && agent) {
+        ticket.assignedAgent = agent.name;
+        ticket.status = 'In Progress';
+        alert(`Assigned ticket ${ticket.id} to ${agent.name}.`);
+        render();
+      }
+    }
+
+    function updateSearchFromInput() {
+      state.search = searchInput.value;
+      if (state.route === '#/tickets') render();
+    }
+
+    searchInput.addEventListener('input', updateSearchFromInput);
+    themeToggle.addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      document.body.classList.toggle('dark', state.darkMode);
+    });
+    navToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+    window.addEventListener('hashchange', () => {
+      state.route = window.location.hash || '#/';
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
